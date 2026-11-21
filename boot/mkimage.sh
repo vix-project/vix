@@ -14,7 +14,6 @@ GZIP="$(nixpath nixpkgs#gzip)"
 CPIO="$(nixpath nixpkgs#cpio)"
 LINUX="$(nixpath nixpkgs#linux)"
 MODULES="$(nixpath nixpkgs#linux.modules)"
-GBIOS="$(nixpath nixpkgs#grub2)"
 GEFI="$(nixpath nixpkgs#grub2_efi)"
 DOSFS="$(nixpath nixpkgs#dosfstools)"
 MTOOLS="$(nixpath nixpkgs#mtools)"
@@ -100,21 +99,14 @@ echo ">> rootfs.squashfs"
 
 echo ">> grub"
 cp boot/grub.cfg .iso/boot/grub/grub.cfg
-cp -r "$GBIOS/lib/grub/i386-pc" .iso/boot/grub/i386-pc
-chmod -R u+w .iso/boot/grub/i386-pc
 
 printf '%s\n' \
   'search --no-floppy --label VIX --set=root' \
   'set prefix=($root)/boot/grub' \
   'configfile ($root)/boot/grub/grub.cfg' >.initrd/boot.cfg
 
-"$GBIOS/bin/grub-mkimage" -O i386-pc-eltorito \
-  -d "$GBIOS/lib/grub/i386-pc" -p '(cd)/boot/grub' \
-  -o .iso/boot/grub/i386-pc/eltorito.img \
-  biosdisk iso9660 part_gpt part_msdos normal linux search search_label configfile echo all_video
-
 "$GEFI/bin/grub-mkstandalone" -O x86_64-efi -o .iso/EFI/BOOTX64.EFI \
-  --modules="iso9660 part_gpt part_msdos fat normal linux search search_label configfile echo all_video" \
+  --modules="iso9660 part_gpt fat normal linux search search_label configfile echo all_video" \
   --fonts= --themes= --locales= \
   "boot/grub/grub.cfg=.initrd/boot.cfg"
 
@@ -129,8 +121,6 @@ echo ">> iso"
 rm -f "$out"
 "$XORRISO/bin/xorriso" -as mkisofs \
   -iso-level 3 -full-iso9660-filenames -volid VIX \
-  -eltorito-boot boot/grub/i386-pc/eltorito.img \
-    -no-emul-boot -boot-load-size 4 -boot-info-table --grub2-boot-info \
   -eltorito-alt-boot -e EFI/efiboot.img -no-emul-boot \
   -isohybrid-gpt-basdat \
   -o "$out" .iso
